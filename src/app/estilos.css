@@ -54,3 +54,4 @@ code { font:11.5px ui-monospace,Consolas,monospace; word-break:break-all; }
 .resumen h3 { margin:12px 0 4px; font-size:13px; }
 dl { display:grid; grid-template-columns:110px 1fr; gap:3px 10px; margin:0; } dt { color:var(--tenue); } dd { margin:0; word-break:break-all; }
 .encabezados { list-style:none; padding:0; margin:0; } .encabezados b { color:var(--acento); margin-right:6px; font-size:11px; }
+.aviso { flex:none; margin:0 0 6px; color:#f5c26b; background:#2a2314; border:1px solid #4a3d1d; padding:5px 10px; border-radius:6px; }

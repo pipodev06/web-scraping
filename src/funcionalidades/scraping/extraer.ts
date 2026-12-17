@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { chromium } from "playwright";
+import { tomarNavegador } from "./limitador";
 import { validarUrlPublica } from "./seguridad";
 import type { RecursoHallado, ResultadoScraping } from "./tipos";
 
@@ -69,7 +69,12 @@ async function leerLimitado(respuesta: Response): Promise<string> {
   return Buffer.concat(trozos).toString("utf-8");
 }
 
-type Pagina = { html: string; estado: number; tipoContenido: string; urlFinal: URL; mediaRed: string[] };
+type EnlaceBoton = { url: string; origen: string };
+type Pagina = {
+  html: string; estado: number; tipoContenido: string; urlFinal: URL; mediaRed: string[]; botones: EnlaceBoton[];
+};
+
+export type OpcionesExtraccion = { renderizar?: boolean; selector?: string; pulsarBotones?: boolean };
 
 async function obtenerEstatica(url: URL): Promise<Pagina> {
   const { respuesta, urlFinal } = await descargar(url);
@@ -77,17 +82,72 @@ async function obtenerEstatica(url: URL): Promise<Pagina> {
   if (!/html|xml/i.test(tipoContenido)) {
     throw new Error(`El recurso no es una página HTML (${tipoContenido || "tipo desconocido"}).`);
   }
-  return { html: await leerLimitado(respuesta), estado: respuesta.status, tipoContenido, urlFinal, mediaRed: [] };
+  return { html: await leerLimitado(respuesta), estado: respuesta.status, tipoContenido, urlFinal, mediaRed: [], botones: [] };
+}
+
+const TEXTO_DESCARGA = /descarg|download/i;
+
+/**
+ * Pulsa los botones "Descargar" de la página y registra a dónde llevan: descargas directas,
+ * ventanas nuevas, navegaciones y enlaces que aparecen en modales o menús.
+ */
+async function pulsarBotonesDeDescarga(
+  pagina: import("playwright").Page,
+  contexto: import("playwright").BrowserContext,
+  urlInicial: URL,
+  botones: Map<string, EnlaceBoton>,
+) {
+  const limite = Date.now() + 25_000;
+  let etiqueta = "";
+  const registrar = (u: string) => {
+    if (/^https?:/i.test(u) && !botones.has(u)) botones.set(u, { url: u, origen: `botón "${etiqueta}"` });
+  };
+
+  pagina.on("download", (d) => registrar(d.url()));
+  // A nivel de contexto: también captura las ventanas nuevas desde su primera petición.
+  contexto.on("request", (r) => {
+    if (r.isNavigationRequest() && r.url() !== urlInicial.toString()) registrar(r.url());
+  });
+
+  const candidatos = pagina
+    .locator('button, a, [role="button"]')
+    .filter({ hasText: TEXTO_DESCARGA })
+    .and(pagina.locator(':not([type="submit"])'));
+  const total = Math.min(await candidatos.count(), 10);
+
+  const hrefsActuales = () =>
+    pagina.$$eval("a[href]", (as) => as.map((a) => (a as HTMLAnchorElement).href));
+
+  for (let i = 0; i < total && Date.now() < limite; i++) {
+    const boton = candidatos.nth(i);
+    etiqueta = ((await boton.innerText({ timeout: 1000 }).catch(() => "")) || "descargar").replace(/\s+/g, " ").trim().slice(0, 40);
+    const antes = new Set(await hrefsActuales().catch(() => [] as string[]));
+    const urlAntes = pagina.url();
+    const clic = await boton.click({ timeout: 3000, noWaitAfter: true }).then(() => true, () => false);
+    if (!clic) continue;
+    await pagina.waitForTimeout(900);
+    (await hrefsActuales().catch(() => [] as string[])).filter((h) => !antes.has(h)).forEach(registrar);
+    if (pagina.url() !== urlAntes) {
+      registrar(pagina.url());
+      await pagina.goto(urlInicial.toString(), { waitUntil: "domcontentloaded", timeout: 10_000 }).catch(() => undefined);
+    }
+    for (const otra of contexto.pages()) if (otra !== pagina) await otra.close().catch(() => undefined);
+  }
 }
 
 /** Renderiza con Chromium (ejecuta JavaScript) y captura los medios que la página pide por red. */
-async function obtenerRenderizada(url: URL): Promise<Pagina> {
-  const navegador = await chromium.launch({ headless: true });
+async function obtenerRenderizada(url: URL, pulsarBotones: boolean): Promise<Pagina> {
+  const liberar = tomarNavegador();
+  if (!liberar) throw new Error("Hay demasiados análisis con JavaScript en curso. Intenta de nuevo en unos segundos.");
+  let navegador: import("playwright").Browser | undefined;
   try {
+    const { chromium } = await import("playwright");
+    navegador = await chromium.launch({ headless: true });
     const contexto = await navegador.newContext({ userAgent: "Mozilla/5.0 (compatible; PanelScraping/0.1)" });
     const pagina = await contexto.newPage();
+    const botones = new Map<string, EnlaceBoton>();
     const hostsPermitidos = new Map<string, boolean>();
-    await pagina.route("**/*", async (ruta) => {
+    await contexto.route("**/*", async (ruta) => {
       const destino = ruta.request().url();
       if (!/^https?:/i.test(destino)) return ruta.continue();
       const host = new URL(destino).hostname;
@@ -104,6 +164,7 @@ async function obtenerRenderizada(url: URL): Promise<Pagina> {
     });
     const respuesta = await pagina.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 20_000 });
     await pagina.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
+    if (pulsarBotones) await pulsarBotonesDeDescarga(pagina, contexto, url, botones);
     const html = await pagina.content();
     if (Buffer.byteLength(html) > LIMITE_BYTES) throw new Error("La página supera el límite de 5 MB.");
     return {
@@ -112,16 +173,32 @@ async function obtenerRenderizada(url: URL): Promise<Pagina> {
       tipoContenido: respuesta?.headers()["content-type"] ?? "text/html",
       urlFinal: new URL(pagina.url()),
       mediaRed: [...mediaRed],
+      botones: [...botones.values()],
     };
   } finally {
-    await navegador.close();
+    await navegador?.close();
+    liberar();
   }
 }
 
-export async function extraerPagina(urlTexto: string, renderizar = false, selector = ""): Promise<ResultadoScraping> {
+export function renderizadoDisponible(): boolean {
+  if (process.env.RENDERIZADO_HABILITADO) return process.env.RENDERIZADO_HABILITADO === "true";
+  return !process.env.VERCEL; // Chromium no corre en las funciones de Vercel con esta configuración
+}
+
+const LIMITE_HTML_RESPUESTA = 3_000_000; // Vercel limita la respuesta de una función a 4,5 MB
+
+export async function extraerPagina(urlTexto: string, opciones: OpcionesExtraccion = {}): Promise<ResultadoScraping> {
+  let renderizar = opciones.renderizar ?? false;
+  const selector = opciones.selector ?? "";
   const url = await validarUrlPublica(urlTexto);
-  const { html, estado, tipoContenido, urlFinal, mediaRed } = renderizar
-    ? await obtenerRenderizada(url)
+  let aviso = "";
+  if (renderizar && !renderizadoDisponible()) {
+    renderizar = false;
+    aviso = "El renderizado con JavaScript no está disponible en este servidor; se analizó el HTML sin ejecutar JavaScript.";
+  }
+  const { html, estado, tipoContenido, urlFinal, mediaRed, botones } = renderizar
+    ? await obtenerRenderizada(url, opciones.pulsarBotones ?? false)
     : await obtenerEstatica(url);
   const $ = cheerio.load(html);
   const base = urlFinal.toString();
@@ -188,6 +265,12 @@ export async function extraerPagina(urlTexto: string, renderizar = false, select
     if (cat && cat !== "scripts" && cat !== "estilos") agregar(cat, u, "a[href]");
   });
 
+  botones.forEach(({ url: u, origen }) => {
+    agregar("descargas", u, origen);
+    const cat = categoriaPorExtension(extensionDe(u));
+    if (cat && cat !== "scripts" && cat !== "estilos") agregar(cat, u, origen);
+  });
+
   mediaRed.forEach((u) => {
     const ext = extensionDe(u);
     const g = ["mp3", "wav", "ogg", "m4a", "aac"].includes(ext) ? "audios" : "videos";
@@ -250,6 +333,8 @@ export async function extraerPagina(urlTexto: string, renderizar = false, select
     encabezados,
     etiquetas,
     coincidencias,
-    html,
+    html: html.slice(0, LIMITE_HTML_RESPUESTA),
+    htmlTruncado: html.length > LIMITE_HTML_RESPUESTA,
+    aviso,
   };
 }

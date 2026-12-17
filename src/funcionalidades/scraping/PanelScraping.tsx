@@ -34,6 +34,7 @@ export function PanelScraping() {
   const [url, setUrl] = useState("");
   const [selector, setSelector] = useState("");
   const [renderizar, setRenderizar] = useState(true);
+  const [pulsarBotones, setPulsarBotones] = useState(true);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [datos, setDatos] = useState<ResultadoScraping | null>(null);
@@ -52,7 +53,7 @@ export function PanelScraping() {
       const r = await fetch("/api/extraer", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url, renderizar, selector: selector.trim() || undefined }),
+        body: JSON.stringify({ url, renderizar, pulsarBotones, selector: selector.trim() || undefined }),
       });
       const json = await r.json();
       if (!r.ok) throw new Error(json.error ?? "No se pudo extraer la página.");
@@ -209,6 +210,7 @@ export function PanelScraping() {
         }
         return (
           <>
+            {datos.htmlTruncado && <p className="aviso">HTML recortado a 3 MB por el límite de respuesta del servidor.</p>}
             <Barra total={datos.html.length} etiqueta="caracteres" onCopiar={() => copiar(datos.html)}
               onDescargar={() => descargarArchivo("pagina.html", datos.html, "text/html")} />
             <pre className="codigo">{datos.html}</pre>
@@ -233,6 +235,11 @@ export function PanelScraping() {
           <label className="opcion" title="Más lento: detecta contenido dinámico y medios cargados por red">
             <input type="checkbox" checked={renderizar} onChange={(e) => setRenderizar(e.target.checked)} />
             Ejecutar JavaScript
+          </label>
+          <label className="opcion" title="Pulsa los botones «Descargar» de la página y captura los enlaces que abren (requiere JavaScript)">
+            <input type="checkbox" checked={pulsarBotones && renderizar} disabled={!renderizar}
+              onChange={(e) => setPulsarBotones(e.target.checked)} />
+            Pulsar descargas
           </label>
           <button disabled={cargando}>{cargando ? "Analizando…" : "Extraer"}</button>
         </form>
@@ -268,6 +275,7 @@ export function PanelScraping() {
       </header>
 
       {error && <p role="alert" className="error">{error}</p>}
+      {datos?.aviso && <p className="aviso">{datos.aviso}</p>}
 
       {datos ? (
         <section className="resultados">

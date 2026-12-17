@@ -26,4 +26,6 @@ export type ResultadoScraping = {
   etiquetas: { etiqueta: string; cantidad: number }[];
   coincidencias: Coincidencia[];
   html: string;
+  htmlTruncado: boolean;
+  aviso: string;
 };

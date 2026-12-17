@@ -33,6 +33,8 @@ export async function validarUrlPublica(texto: string): Promise<URL> {
     throw new Error("Solo se permiten URLs http o https.");
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");
+  // Solo en desarrollo (next dev) y con la variable activada: permite probar webs en localhost.
+  if (process.env.PERMITIR_LOCALHOST === "true" && process.env.NODE_ENV !== "production") return url;
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
     throw new Error("No se permiten direcciones locales.");
   }
