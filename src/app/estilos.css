@@ -18,7 +18,7 @@
 html, body { height:100%; margin:0; overflow:hidden; }
 body { background:var(--fondo); color:var(--texto); font-size:13px; line-height:1.4; }
 .panel { height:100dvh; display:flex; flex-direction:column; gap:8px; padding:10px 12px; }
-.cabecera { display:flex; align-items:center; gap:14px; flex:none; }
+.cabecera { position:relative; display:flex; align-items:center; gap:14px; flex:none; }
 h1 { margin:0; font-size:15px; font-weight:600; white-space:nowrap; display:flex; align-items:center; gap:8px; }
 h1 svg { color:var(--acento); }
 .formulario { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }
@@ -94,10 +94,13 @@ button, .opcion-menu { display:inline-flex; align-items:center; gap:6px; }
   .formulario { order:3; flex:1 1 100%; flex-wrap:wrap; }
   .formulario > input { flex:1 1 140px; }
   .selector { width:auto; flex:1 1 120px; }
-  .menu, .menu-opciones { width:min(340px, calc(100vw - 24px)); }
+  /* Los menús se anclan al encabezado completo y nunca se salen de la ventana */
+  .contenedor-menu { position:static; }
+  .menu, .menu-opciones { left:0; right:0; width:auto; }
 }
 
 /* Barras de scroll delgadas y con espacio propio: nunca tapan el último carácter del texto */
 * { scrollbar-width:thin; scrollbar-color:var(--borde) transparent; }
 .codigo { padding-right:18px; }
-.cuerpo > .tabla, .cuerpo > .resumen { margin-right:10px; }
+.cuerpo > .tabla { width:calc(100% - 10px); }
+.cuerpo > .resumen { margin-right:10px; }
