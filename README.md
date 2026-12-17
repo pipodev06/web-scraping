@@ -127,3 +127,7 @@ src/
 ## Tecnologías
 
 Next.js (App Router) · React · TypeScript estricto · Playwright · Cheerio · Zod · Tabler Icons.
+
+## Licencia
+
+[MIT](LICENSE)
