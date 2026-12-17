@@ -70,6 +70,8 @@ async function leerLimitado(respuesta: Response): Promise<string> {
   return Buffer.concat(trozos).toString("utf-8");
 }
 
+class ErrorNavegadorRemoto extends Error {}
+
 type EnlaceBoton = { url: string; origen: string };
 type Pagina = {
   html: string; estado: number; tipoContenido: string; urlFinal: URL; mediaRed: string[]; botones: EnlaceBoton[];
@@ -150,7 +152,11 @@ async function obtenerRenderizada(url: URL, pulsarBotones: boolean): Promise<Pag
     // Con NAVEGADOR_REMOTO_WS (solo servidor) se usa un navegador remoto, p. ej. Browserless.
     const remoto = process.env.NAVEGADOR_REMOTO_WS;
     const tiempos = remoto ? { carga: 12_000, red: 3_000, botones: 12_000 } : { carga: 20_000, red: 8_000, botones: 25_000 };
-    navegador = remoto ? await chromium.connectOverCDP(remoto) : await chromium.launch({ headless: true });
+    navegador = remoto
+      ? await chromium.connectOverCDP(remoto, { timeout: 10_000 }).catch(() => {
+          throw new ErrorNavegadorRemoto("No se pudo conectar con el navegador remoto.");
+        })
+      : await chromium.launch({ headless: true });
     const contexto = await navegador.newContext({ userAgent: "Mozilla/5.0 (compatible; PanelScraping/0.1)" });
     const pagina = await contexto.newPage();
     const botones = new Map<string, EnlaceBoton>();
@@ -209,9 +215,20 @@ export async function extraerPagina(urlTexto: string, opciones: OpcionesExtracci
     renderizar = false;
     aviso = `Se alcanzó el límite diario de análisis con JavaScript (${configuracion.jsPorDia()}); se analizó el HTML sin ejecutar JavaScript.`;
   }
-  const { html, estado, tipoContenido, urlFinal, mediaRed, botones } = renderizar
-    ? await obtenerRenderizada(url, opciones.pulsarBotones ?? false)
-    : await obtenerEstatica(url);
+  let pagina: Pagina;
+  if (renderizar) {
+    try {
+      pagina = await obtenerRenderizada(url, opciones.pulsarBotones ?? false);
+    } catch (e) {
+      if (!(e instanceof ErrorNavegadorRemoto)) throw e;
+      // Cupo agotado, token inválido o servicio caído: se degrada a análisis sin JavaScript.
+      aviso = "No se pudo usar el navegador remoto (¿cupo agotado o token inválido?); se analizó el HTML sin ejecutar JavaScript.";
+      pagina = await obtenerEstatica(url);
+    }
+  } else {
+    pagina = await obtenerEstatica(url);
+  }
+  const { html, estado, tipoContenido, urlFinal, mediaRed, botones } = pagina;
   const $ = cheerio.load(html);
   const base = urlFinal.toString();
 

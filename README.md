@@ -27,7 +27,7 @@ Importa el repo desde el portal de Vercel. Chromium no corre en las funciones de
 | --- | --- |
 | Sin `NAVEGADOR_REMOTO_WS` | Analiza el HTML sin ejecutar JavaScript y muestra un aviso amarillo. Pulsar descargas no hace nada. |
 | Con `NAVEGADOR_REMOTO_WS` válido | Ejecuta JavaScript en el navegador remoto. |
-| Con valor inválido o cupo agotado del servicio | El análisis con JavaScript devuelve un error. |
+| Valor inválido, token incorrecto o cupo agotado del servicio | Analiza sin JavaScript y avisa («No se pudo usar el navegador remoto…»). No da error. |
 | Se alcanza `LIMITE_JS_DIARIO` | Analiza sin JavaScript y lo avisa; se reinicia al día siguiente (UTC). |
 
 ## Variables de entorno (todas opcionales, ver `.env.example`)
