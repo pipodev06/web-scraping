@@ -11,7 +11,15 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={inter.className}>
+    <html lang="es" className={inter.className} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('panel-scraping:tema')||(matchMedia('(prefers-color-scheme: light)').matches?'claro':'oscuro');document.documentElement.dataset.tema=t}catch(e){}",
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

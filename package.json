@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tabler/icons-react": "^3.59.0",
     "cheerio": "^1.2.0",
     "next": "^16.5.2",
     "playwright": "1.66.0",

@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  IconBraces, IconBrandCss3, IconBrandHtml5, IconBrandJavascript, IconFileCode, IconBrowser, IconCode,
+  IconCopy, IconDownload, IconFile, IconFileSpreadsheet, IconHistory, IconLayoutList, IconLink,
+  IconMenu2, IconMoon, IconMusic, IconPhoto, IconSearch, IconSun, IconTags, IconTarget, IconTrash, IconVideo,
+  IconX, IconClick, IconSelector,
+  type Icon,
+} from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { aCsv, descargarArchivo, filasDePestana } from "./exportar";
 import {
@@ -16,6 +23,12 @@ const NOMBRES: Record<Pestana, string> = {
   resumen: "Resumen", descargas: "Descargas", enlaces: "Enlaces", imagenes: "Imágenes", videos: "Videos",
   audios: "Audios", documentos: "Archivos", scripts: "Scripts", estilos: "CSS", iframes: "Iframes",
   selector: "Selector", meta: "Meta", etiquetas: "Etiquetas", html: "HTML",
+};
+
+const ICONOS: Record<Pestana, Icon> = {
+  resumen: IconLayoutList, descargas: IconDownload, enlaces: IconLink, imagenes: IconPhoto, videos: IconVideo,
+  audios: IconMusic, documentos: IconFile, scripts: IconFileCode, estilos: IconBrandCss3, iframes: IconBrowser,
+  selector: IconTarget, meta: IconTags, etiquetas: IconCode, html: IconBrandHtml5,
 };
 
 function copiar(texto: string) {
@@ -35,15 +48,49 @@ export function PanelScraping() {
   const [selector, setSelector] = useState("");
   const [renderizar, setRenderizar] = useState(true);
   const [pulsarBotones, setPulsarBotones] = useState(true);
+  const [usarSelector, setUsarSelector] = useState(false);
+  const [menu, setMenu] = useState<"opciones" | "historial" | null>(null);
+  const [tema, setTema] = useState<"oscuro" | "claro">("oscuro");
+  
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [datos, setDatos] = useState<ResultadoScraping | null>(null);
   const [pestana, setPestana] = useState<Pestana>("resumen");
   const [filtro, setFiltro] = useState("");
   const [historial, setHistorial] = useState<EntradaHistorial[]>([]);
-  const [verHistorial, setVerHistorial] = useState(false);
 
-  useEffect(() => setHistorial(leerHistorial()), []);
+  useEffect(() => {
+    setHistorial(leerHistorial());
+    setTema(document.documentElement.dataset.tema === "claro" ? "claro" : "oscuro");
+  }, []);
+
+  // Cierra los menús al hacer clic fuera o con Escape.
+  useEffect(() => {
+    if (!menu) return;
+    const fuera = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest("[data-menu]")) setMenu(null);
+    };
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && setMenu(null);
+    document.addEventListener("mousedown", fuera);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", fuera);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [menu]);
+
+  function alternarTema() {
+    const nuevo = tema === "oscuro" ? "claro" : "oscuro";
+    setTema(nuevo);
+    document.documentElement.dataset.tema = nuevo;
+    try {
+      localStorage.setItem("panel-scraping:tema", nuevo);
+    } catch {
+      /* sin almacenamiento disponible: el tema solo dura la sesión */
+    }
+  }
+
+  const selectorActivo = usarSelector ? selector.trim() : "";
 
   async function extraer(e: React.FormEvent) {
     e.preventDefault();
@@ -53,14 +100,14 @@ export function PanelScraping() {
       const r = await fetch("/api/extraer", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url, renderizar, pulsarBotones, selector: selector.trim() || undefined }),
+        body: JSON.stringify({ url, renderizar, pulsarBotones, selector: selectorActivo || undefined }),
       });
       const json = await r.json();
       if (!r.ok) throw new Error(json.error ?? "No se pudo extraer la página.");
       setDatos(json);
-      setPestana(selector.trim() ? "selector" : "resumen");
+      setPestana(selectorActivo ? "selector" : "resumen");
       setFiltro("");
-      setHistorial(agregarAlHistorial({ url, renderizar, selector: selector.trim(), datos: json }));
+      setHistorial(agregarAlHistorial({ url, renderizar, selector: selectorActivo, datos: json }));
     } catch (err) {
       setDatos(null);
       setError(err instanceof Error ? err.message : "Error de red.");
@@ -74,10 +121,11 @@ export function PanelScraping() {
     setUrl(h.url);
     setRenderizar(h.renderizar);
     setSelector(h.selector);
+    setUsarSelector(Boolean(h.selector));
     setPestana(h.selector ? "selector" : "resumen");
     setFiltro("");
     setError("");
-    setVerHistorial(false);
+    setMenu(null);
   }
 
   const conteos = useMemo<Record<Pestana, number>>(
@@ -228,32 +276,55 @@ export function PanelScraping() {
             type="text" value={url} onChange={(e) => setUrl(e.target.value)}
             placeholder="https://ejemplo.com" aria-label="URL a analizar" required autoFocus
           />
-          <input
-            type="text" className="selector" value={selector} onChange={(e) => setSelector(e.target.value)}
-            placeholder="Selector CSS (opcional)" aria-label="Selector CSS" maxLength={200}
-          />
-          <label className="opcion" title="Más lento: detecta contenido dinámico y medios cargados por red">
-            <input type="checkbox" checked={renderizar} onChange={(e) => setRenderizar(e.target.checked)} />
-            Ejecutar JavaScript
-          </label>
-          <label className="opcion" title="Pulsa los botones «Descargar» de la página y captura los enlaces que abren (requiere JavaScript)">
-            <input type="checkbox" checked={pulsarBotones && renderizar} disabled={!renderizar}
-              onChange={(e) => setPulsarBotones(e.target.checked)} />
-            Pulsar descargas
-          </label>
-          <button disabled={cargando}>{cargando ? "Analizando…" : "Extraer"}</button>
-        </form>
-        <div className="historial">
-          <button type="button" className="secundario" onClick={() => setVerHistorial((v) => !v)}
-            aria-expanded={verHistorial}>
-            Historial{historial.length > 0 && <span className="contador">{historial.length}</span>}
+          {usarSelector && (
+            <input
+              type="text" className="selector" value={selector} onChange={(e) => setSelector(e.target.value)}
+              placeholder="Selector CSS, p. ej. .precio" aria-label="Selector CSS" maxLength={200} autoFocus
+            />
+          )}
+          <button disabled={cargando} className="principal">
+            <IconSearch size={16} stroke={2} />{cargando ? "Analizando…" : "Extraer"}
           </button>
-          {verHistorial && (
+          <div className="contenedor-menu" data-menu>
+            <button type="button" className="secundario icono" aria-label="Opciones de extracción"
+              aria-expanded={menu === "opciones"} onClick={() => setMenu(menu === "opciones" ? null : "opciones")}>
+              <IconMenu2 size={18} />
+            </button>
+            {menu === "opciones" && (
+              <div className="menu menu-opciones" role="menu">
+                <label className="opcion-menu">
+                  <IconBrandJavascript size={16} />
+                  <span>Ejecutar JavaScript<small>Detecta contenido dinámico y medios cargados por red</small></span>
+                  <input type="checkbox" checked={renderizar} onChange={(e) => setRenderizar(e.target.checked)} />
+                </label>
+                <label className={renderizar ? "opcion-menu" : "opcion-menu desactivada"}>
+                  <IconClick size={16} />
+                  <span>Pulsar descargas<small>Pulsa los botones «Descargar» y captura sus enlaces</small></span>
+                  <input type="checkbox" checked={pulsarBotones && renderizar} disabled={!renderizar}
+                    onChange={(e) => setPulsarBotones(e.target.checked)} />
+                </label>
+                <label className="opcion-menu">
+                  <IconSelector size={16} />
+                  <span>Selector CSS<small>Extrae solo los elementos que coincidan</small></span>
+                  <input type="checkbox" checked={usarSelector} onChange={(e) => setUsarSelector(e.target.checked)} />
+                </label>
+              </div>
+            )}
+          </div>
+        </form>
+        <div className="contenedor-menu" data-menu>
+          <button type="button" className="secundario" onClick={() => setMenu(menu === "historial" ? null : "historial")}
+            aria-expanded={menu === "historial"}>
+            <IconHistory size={16} />Historial{historial.length > 0 && <span className="contador">{historial.length}</span>}
+          </button>
+          {menu === "historial" && (
             <div className="menu" role="dialog" aria-label="Historial local">
               <div className="barra">
                 <span>Solo en este navegador · máx. {MAXIMO_HISTORIAL}</span>
                 {historial.length > 0 && (
-                  <button type="button" onClick={() => setHistorial(vaciarHistorial())}>Borrar todo</button>
+                  <button type="button" onClick={() => setHistorial(vaciarHistorial())}>
+                    <IconTrash size={14} />Borrar todo
+                  </button>
                 )}
               </div>
               <ul className="lista">
@@ -264,7 +335,7 @@ export function PanelScraping() {
                       <small>{h.url} · {new Date(h.fecha).toLocaleString("es-PE")}</small>
                     </button>
                     <button type="button" className="quitar" aria-label="Quitar del historial"
-                      onClick={() => setHistorial(quitarDelHistorial(h.id))}>✕</button>
+                      onClick={() => setHistorial(quitarDelHistorial(h.id))}><IconX size={14} /></button>
                   </li>
                 ))}
                 {historial.length === 0 && <li className="vacio">Aún no hay análisis guardados.</li>}
@@ -272,6 +343,11 @@ export function PanelScraping() {
             </div>
           )}
         </div>
+        <button type="button" className="secundario icono" onClick={alternarTema}
+          aria-label={tema === "oscuro" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+          title={tema === "oscuro" ? "Modo claro" : "Modo oscuro"}>
+          {tema === "oscuro" ? <IconSun size={18} /> : <IconMoon size={18} />}
+        </button>
       </header>
 
       {error && <p role="alert" className="error">{error}</p>}
@@ -284,7 +360,7 @@ export function PanelScraping() {
               {(Object.keys(NOMBRES) as Pestana[]).map((p) => (
                 <button key={p} role="tab" aria-selected={pestana === p}
                   className={pestana === p ? "activa" : ""} onClick={() => setPestana(p)}>
-                  {NOMBRES[p]}{conteos[p] > 0 && <span className="contador">{conteos[p]}</span>}
+                  {(() => { const I = ICONOS[p]; return <I size={15} />; })()}{NOMBRES[p]}{conteos[p] > 0 && <span className="contador">{conteos[p]}</span>}
                 </button>
               ))}
             </nav>
@@ -293,11 +369,11 @@ export function PanelScraping() {
                 onClick={() => {
                   const { html, ...sinHtml } = datos;
                   descargarArchivo(`${nombreBase(datos)}.json`, JSON.stringify(html ? datos : sinHtml, null, 2), "application/json");
-                }}>JSON</button>
+                }}><IconBraces size={15} />JSON</button>
               <button type="button" className="secundario" disabled={!filasCsv}
                 title="Exporta la pestaña actual"
                 onClick={() => filasCsv && descargarArchivo(`${nombreBase(datos)}-${pestana}.csv`, aCsv(filasCsv), "text/csv")}>
-                CSV
+                <IconFileSpreadsheet size={15} />CSV
               </button>
             </div>
           </div>
@@ -321,8 +397,8 @@ function Barra({ total, etiqueta = "resultados", onCopiar, onDescargar }: {
     <div className="barra">
       <span>{total.toLocaleString("es-PE")} {etiqueta}</span>
       <span>
-        <button onClick={onCopiar}>Copiar</button>
-        <button onClick={onDescargar}>Descargar</button>
+        <button onClick={onCopiar}><IconCopy size={14} />Copiar</button>
+        <button onClick={onDescargar}><IconDownload size={14} />Descargar</button>
       </span>
     </div>
   );
