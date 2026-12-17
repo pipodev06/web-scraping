@@ -3,6 +3,8 @@ export type RecursoHallado = { url: string; tipo: string; extension: string; ori
 export type EtiquetaMeta = { nombre: string; contenido: string };
 export type Encabezado = { nivel: number; texto: string };
 
+export type Coincidencia = { etiqueta: string; texto: string; html: string };
+
 export type ResultadoScraping = {
   urlFinal: string;
   estado: number;
@@ -22,5 +24,6 @@ export type ResultadoScraping = {
   meta: EtiquetaMeta[];
   encabezados: Encabezado[];
   etiquetas: { etiqueta: string; cantidad: number }[];
+  coincidencias: Coincidencia[];
   html: string;
 };

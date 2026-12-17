@@ -15,7 +15,22 @@ button:disabled { opacity:.6; cursor:wait; }
 .opcion input { padding:0; margin:0; }
 .error { flex:none; margin:0; color:var(--error); background:#2a1717; border:1px solid #4a2323; padding:6px 10px; border-radius:6px; }
 .resultados { flex:1; min-height:0; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--borde); border-radius:8px; overflow:hidden; }
-.pestanas { flex:none; display:flex; gap:2px; padding:4px; border-bottom:1px solid var(--borde); overflow-x:auto; }
+.barra-superior { flex:none; display:flex; align-items:center; gap:8px; padding:4px; border-bottom:1px solid var(--borde); }
+.pestanas { flex:1; min-width:0; display:flex; gap:2px; overflow-x:auto; }
+.exportar { flex:none; display:flex; gap:4px; }
+.secundario { background:var(--borde); color:var(--texto); padding:4px 10px; }
+.secundario:disabled { opacity:.4; cursor:not-allowed; }
+.selector { width:190px; flex:none; }
+.historial { position:relative; flex:none; }
+.menu { position:absolute; right:0; top:calc(100% + 6px); z-index:10; width:min(460px,90vw); max-height:60dvh; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--borde); border-radius:8px; padding:8px; box-shadow:0 8px 24px #0008; }
+.menu .lista { flex:1; min-height:0; }
+.menu .lista li { padding:0; }
+.enlace { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; background:transparent; color:var(--texto); font-weight:400; padding:5px 4px; }
+.enlace:hover { background:var(--fondo); }
+.enlace b, .enlace small { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.enlace small { color:var(--tenue); }
+.quitar { background:transparent; color:var(--tenue); padding:2px 8px; }
+code { font:11.5px ui-monospace,Consolas,monospace; word-break:break-all; }
 .pestanas button { background:transparent; color:var(--tenue); font-weight:500; padding:4px 10px; }
 .pestanas button.activa { background:var(--fondo); color:var(--texto); }
 .contador { margin-left:5px; font-size:11px; background:var(--borde); border-radius:8px; padding:0 6px; }

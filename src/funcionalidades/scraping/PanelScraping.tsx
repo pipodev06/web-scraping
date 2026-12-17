@@ -1,38 +1,48 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { aCsv, descargarArchivo, filasDePestana } from "./exportar";
+import {
+  agregarAlHistorial, leerHistorial, quitarDelHistorial, vaciarHistorial,
+  MAXIMO_HISTORIAL, type EntradaHistorial,
+} from "./historial";
 import type { RecursoHallado, ResultadoScraping } from "./tipos";
 
 type Pestana =
-  | "resumen" | "descargas" | "enlaces" | "imagenes" | "videos" | "audios"
-  | "documentos" | "scripts" | "estilos" | "iframes" | "meta" | "etiquetas" | "html";
+  | "resumen" | "descargas" | "enlaces" | "imagenes" | "videos" | "audios" | "documentos"
+  | "scripts" | "estilos" | "iframes" | "selector" | "meta" | "etiquetas" | "html";
 
 const NOMBRES: Record<Pestana, string> = {
-  resumen: "Resumen", descargas: "Descargas", enlaces: "Enlaces", imagenes: "Imágenes", videos: "Videos", audios: "Audios",
-  documentos: "Archivos", scripts: "Scripts", estilos: "CSS", iframes: "Iframes",
-  meta: "Meta", etiquetas: "Etiquetas", html: "HTML",
+  resumen: "Resumen", descargas: "Descargas", enlaces: "Enlaces", imagenes: "Imágenes", videos: "Videos",
+  audios: "Audios", documentos: "Archivos", scripts: "Scripts", estilos: "CSS", iframes: "Iframes",
+  selector: "Selector", meta: "Meta", etiquetas: "Etiquetas", html: "HTML",
 };
 
 function copiar(texto: string) {
   void navigator.clipboard.writeText(texto);
 }
 
-function descargarTexto(nombre: string, texto: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([texto], { type: "text/plain;charset=utf-8" }));
-  a.download = nombre;
-  a.click();
-  URL.revokeObjectURL(a.href);
+function nombreBase(datos: ResultadoScraping): string {
+  try {
+    return new URL(datos.urlFinal).hostname.replace(/[^a-z0-9.-]/gi, "_");
+  } catch {
+    return "scraping";
+  }
 }
 
 export function PanelScraping() {
   const [url, setUrl] = useState("");
+  const [selector, setSelector] = useState("");
+  const [renderizar, setRenderizar] = useState(true);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [datos, setDatos] = useState<ResultadoScraping | null>(null);
   const [pestana, setPestana] = useState<Pestana>("resumen");
-  const [renderizar, setRenderizar] = useState(true);
   const [filtro, setFiltro] = useState("");
+  const [historial, setHistorial] = useState<EntradaHistorial[]>([]);
+  const [verHistorial, setVerHistorial] = useState(false);
+
+  useEffect(() => setHistorial(leerHistorial()), []);
 
   async function extraer(e: React.FormEvent) {
     e.preventDefault();
@@ -42,13 +52,14 @@ export function PanelScraping() {
       const r = await fetch("/api/extraer", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url, renderizar }),
+        body: JSON.stringify({ url, renderizar, selector: selector.trim() || undefined }),
       });
       const json = await r.json();
       if (!r.ok) throw new Error(json.error ?? "No se pudo extraer la página.");
       setDatos(json);
-      setPestana("resumen");
+      setPestana(selector.trim() ? "selector" : "resumen");
       setFiltro("");
+      setHistorial(agregarAlHistorial({ url, renderizar, selector: selector.trim(), datos: json }));
     } catch (err) {
       setDatos(null);
       setError(err instanceof Error ? err.message : "Error de red.");
@@ -57,9 +68,20 @@ export function PanelScraping() {
     }
   }
 
+  function abrirDelHistorial(h: EntradaHistorial) {
+    setDatos({ ...h.datos, html: "" });
+    setUrl(h.url);
+    setRenderizar(h.renderizar);
+    setSelector(h.selector);
+    setPestana(h.selector ? "selector" : "resumen");
+    setFiltro("");
+    setError("");
+    setVerHistorial(false);
+  }
+
   const conteos = useMemo<Record<Pestana, number>>(
     () => ({
-      resumen: 0,
+      resumen: 0, html: 0,
       descargas: datos?.descargas.length ?? 0,
       enlaces: datos?.enlaces.length ?? 0,
       imagenes: datos?.imagenes.length ?? 0,
@@ -69,15 +91,17 @@ export function PanelScraping() {
       scripts: datos?.scripts.length ?? 0,
       estilos: datos?.estilos.length ?? 0,
       iframes: datos?.iframes.length ?? 0,
+      selector: datos?.coincidencias.length ?? 0,
       meta: datos?.meta.length ?? 0,
       etiquetas: datos?.etiquetas.length ?? 0,
-      html: 0,
     }),
     [datos],
   );
 
   const f = filtro.toLowerCase();
   const coincide = (...t: string[]) => !f || t.some((x) => x.toLowerCase().includes(f));
+  const hayFiltro = !["resumen", "html"].includes(pestana);
+  const filasCsv = datos ? filasDePestana(datos, pestana) : null;
 
   function listaRecursos(items: RecursoHallado[], vista?: "imagen") {
     const visibles = items.filter((i) => coincide(i.url, i.extension));
@@ -86,7 +110,7 @@ export function PanelScraping() {
         <Barra
           total={visibles.length}
           onCopiar={() => copiar(visibles.map((v) => v.url).join("\n"))}
-          onDescargar={() => descargarTexto(`${pestana}.txt`, visibles.map((v) => v.url).join("\n"))}
+          onDescargar={() => descargarArchivo(`${pestana}.txt`, visibles.map((v) => v.url).join("\n"))}
         />
         <ul className="lista">
           {visibles.map((i) => (
@@ -100,8 +124,8 @@ export function PanelScraping() {
               <span className="chip tenue">{i.origen}</span>
             </li>
           ))}
+          {visibles.length === 0 && <li className="vacio">Sin resultados.</li>}
         </ul>
-        {visibles.length === 0 && <p className="vacio">Sin resultados.</p>}
       </>
     );
   }
@@ -133,7 +157,7 @@ export function PanelScraping() {
         return (
           <>
             <Barra total={v.length} onCopiar={() => copiar(v.map((l) => l.url).join("\n"))}
-              onDescargar={() => descargarTexto("enlaces.txt", v.map((l) => l.url).join("\n"))} />
+              onDescargar={() => descargarArchivo("enlaces.txt", v.map((l) => l.url).join("\n"))} />
             <ul className="lista">
               {v.map((l) => (
                 <li key={l.url}>
@@ -142,19 +166,29 @@ export function PanelScraping() {
                   {l.texto && <span className="texto">{l.texto}</span>}
                 </li>
               ))}
+              {v.length === 0 && <li className="vacio">Sin resultados.</li>}
             </ul>
-            {v.length === 0 && <p className="vacio">Sin resultados.</p>}
           </>
         );
       }
-      case "descargas": return listaRecursos(datos.descargas);
       case "imagenes": return listaRecursos(datos.imagenes, "imagen");
+      case "descargas": return listaRecursos(datos.descargas);
       case "videos": return listaRecursos(datos.videos);
       case "audios": return listaRecursos(datos.audios);
       case "documentos": return listaRecursos(datos.documentos);
       case "scripts": return listaRecursos(datos.scripts);
       case "estilos": return listaRecursos(datos.estilos);
       case "iframes": return listaRecursos(datos.iframes);
+      case "selector": {
+        const v = datos.coincidencias.filter((c) => coincide(c.texto, c.html));
+        if (datos.coincidencias.length === 0) {
+          return <p className="vacio">Escribe un selector CSS en el campo superior (por ejemplo <code>.precio</code> o <code>a[href$=".mp4"]</code>) y pulsa Extraer.</p>;
+        }
+        return (
+          <table className="tabla"><thead><tr><th>Etiqueta</th><th>Texto</th><th>HTML</th></tr></thead>
+            <tbody>{v.map((c, i) => <tr key={i}><td>{c.etiqueta}</td><td>{c.texto}</td><td><code>{c.html}</code></td></tr>)}</tbody></table>
+        );
+      }
       case "meta": {
         const v = datos.meta.filter((m) => coincide(m.nombre, m.contenido));
         return (
@@ -170,10 +204,13 @@ export function PanelScraping() {
         );
       }
       case "html":
+        if (!datos.html) {
+          return <p className="vacio">El HTML no se guarda en el historial. Vuelve a pulsar Extraer para verlo.</p>;
+        }
         return (
           <>
             <Barra total={datos.html.length} etiqueta="caracteres" onCopiar={() => copiar(datos.html)}
-              onDescargar={() => descargarTexto("pagina.html", datos.html)} />
+              onDescargar={() => descargarArchivo("pagina.html", datos.html, "text/html")} />
             <pre className="codigo">{datos.html}</pre>
           </>
         );
@@ -189,27 +226,74 @@ export function PanelScraping() {
             type="text" value={url} onChange={(e) => setUrl(e.target.value)}
             placeholder="https://ejemplo.com" aria-label="URL a analizar" required autoFocus
           />
+          <input
+            type="text" className="selector" value={selector} onChange={(e) => setSelector(e.target.value)}
+            placeholder="Selector CSS (opcional)" aria-label="Selector CSS" maxLength={200}
+          />
           <label className="opcion" title="Más lento: detecta contenido dinámico y medios cargados por red">
             <input type="checkbox" checked={renderizar} onChange={(e) => setRenderizar(e.target.checked)} />
             Ejecutar JavaScript
           </label>
           <button disabled={cargando}>{cargando ? "Analizando…" : "Extraer"}</button>
         </form>
+        <div className="historial">
+          <button type="button" className="secundario" onClick={() => setVerHistorial((v) => !v)}
+            aria-expanded={verHistorial}>
+            Historial{historial.length > 0 && <span className="contador">{historial.length}</span>}
+          </button>
+          {verHistorial && (
+            <div className="menu" role="dialog" aria-label="Historial local">
+              <div className="barra">
+                <span>Solo en este navegador · máx. {MAXIMO_HISTORIAL}</span>
+                {historial.length > 0 && (
+                  <button type="button" onClick={() => setHistorial(vaciarHistorial())}>Borrar todo</button>
+                )}
+              </div>
+              <ul className="lista">
+                {historial.map((h) => (
+                  <li key={h.id}>
+                    <button type="button" className="enlace" onClick={() => abrirDelHistorial(h)} title={h.url}>
+                      <b>{h.datos.titulo || h.url}</b>
+                      <small>{h.url} · {new Date(h.fecha).toLocaleString("es-PE")}</small>
+                    </button>
+                    <button type="button" className="quitar" aria-label="Quitar del historial"
+                      onClick={() => setHistorial(quitarDelHistorial(h.id))}>✕</button>
+                  </li>
+                ))}
+                {historial.length === 0 && <li className="vacio">Aún no hay análisis guardados.</li>}
+              </ul>
+            </div>
+          )}
+        </div>
       </header>
 
       {error && <p role="alert" className="error">{error}</p>}
 
       {datos ? (
         <section className="resultados">
-          <nav className="pestanas" role="tablist">
-            {(Object.keys(NOMBRES) as Pestana[]).map((p) => (
-              <button key={p} role="tab" aria-selected={pestana === p}
-                className={pestana === p ? "activa" : ""} onClick={() => setPestana(p)}>
-                {NOMBRES[p]}{conteos[p] > 0 && <span className="contador">{conteos[p]}</span>}
+          <div className="barra-superior">
+            <nav className="pestanas" role="tablist">
+              {(Object.keys(NOMBRES) as Pestana[]).map((p) => (
+                <button key={p} role="tab" aria-selected={pestana === p}
+                  className={pestana === p ? "activa" : ""} onClick={() => setPestana(p)}>
+                  {NOMBRES[p]}{conteos[p] > 0 && <span className="contador">{conteos[p]}</span>}
+                </button>
+              ))}
+            </nav>
+            <div className="exportar">
+              <button type="button" className="secundario"
+                onClick={() => {
+                  const { html, ...sinHtml } = datos;
+                  descargarArchivo(`${nombreBase(datos)}.json`, JSON.stringify(html ? datos : sinHtml, null, 2), "application/json");
+                }}>JSON</button>
+              <button type="button" className="secundario" disabled={!filasCsv}
+                title="Exporta la pestaña actual"
+                onClick={() => filasCsv && descargarArchivo(`${nombreBase(datos)}-${pestana}.csv`, aCsv(filasCsv), "text/csv")}>
+                CSV
               </button>
-            ))}
-          </nav>
-          {pestana !== "resumen" && pestana !== "html" && (
+            </div>
+          </div>
+          {hayFiltro && (
             <input className="filtro" value={filtro} onChange={(e) => setFiltro(e.target.value)}
               placeholder="Filtrar (por ejemplo: .mp4, cdn, logo)…" aria-label="Filtrar resultados" />
           )}

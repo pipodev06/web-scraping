@@ -118,7 +118,7 @@ async function obtenerRenderizada(url: URL): Promise<Pagina> {
   }
 }
 
-export async function extraerPagina(urlTexto: string, renderizar = false): Promise<ResultadoScraping> {
+export async function extraerPagina(urlTexto: string, renderizar = false, selector = ""): Promise<ResultadoScraping> {
   const url = await validarUrlPublica(urlTexto);
   const { html, estado, tipoContenido, urlFinal, mediaRed } = renderizar
     ? await obtenerRenderizada(url)
@@ -213,6 +213,22 @@ export async function extraerPagina(urlTexto: string, renderizar = false): Promi
   });
   const etiquetas = [...conteo].map(([etiqueta, cantidad]) => ({ etiqueta, cantidad })).sort((a, b) => b.cantidad - a.cantidad);
 
+  let coincidencias: { etiqueta: string; texto: string; html: string }[] = [];
+  if (selector) {
+    try {
+      coincidencias = $(selector)
+        .slice(0, 500)
+        .map((_, el) => ({
+          etiqueta: el.type === "tag" ? el.tagName : "",
+          texto: $(el).text().replace(/\s+/g, " ").trim().slice(0, 300),
+          html: $.html(el).slice(0, 1000),
+        }))
+        .get();
+    } catch {
+      throw new Error("El selector CSS no es válido.");
+    }
+  }
+
   const lista = (g: string) => [...grupos[g].values()];
   return {
     urlFinal: urlFinal.toString(),
@@ -233,6 +249,7 @@ export async function extraerPagina(urlTexto: string, renderizar = false): Promi
     meta,
     encabezados,
     etiquetas,
+    coincidencias,
     html,
   };
 }
