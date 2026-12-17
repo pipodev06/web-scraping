@@ -83,3 +83,7 @@ button, .opcion-menu { display:inline-flex; align-items:center; gap:6px; }
 .opcion-menu input { padding:0; margin:0; width:15px; height:15px; accent-color:var(--acento); }
 .opcion-menu.desactivada { opacity:.45; cursor:not-allowed; }
 .barra button { display:inline-flex; }
+
+/* Controles del encabezado: misma altura exacta */
+.cabecera button, .cabecera input[type="text"] { height:32px; }
+.cabecera button { padding-top:0; padding-bottom:0; justify-content:center; }
