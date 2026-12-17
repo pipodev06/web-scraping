@@ -52,7 +52,7 @@ code { font:11.5px ui-monospace,Consolas,monospace; word-break:break-all; }
 .cuerpo { flex:1; min-height:0; overflow:auto; padding:8px; display:flex; flex-direction:column; }
 .barra { flex:none; display:flex; justify-content:space-between; align-items:center; color:var(--tenue); margin-bottom:6px; }
 .barra button { margin-left:4px; padding:3px 10px; background:var(--borde); color:var(--texto); }
-.lista { list-style:none; margin:0; padding:0 6px 0 0; flex:1; min-height:0; overflow:auto; scrollbar-gutter:stable; }
+.lista { list-style:none; margin:0; padding:0 16px 0 0; flex:1; min-height:0; overflow:auto; scrollbar-gutter:stable; }
 .lista li { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; padding:4px 2px; border-bottom:1px solid var(--borde); }
 .lista a { color:var(--acento); word-break:break-all; flex:1 1 200px; min-width:0; text-decoration:none; }
 .lista a:hover { text-decoration:underline; }
@@ -96,3 +96,8 @@ button, .opcion-menu { display:inline-flex; align-items:center; gap:6px; }
   .selector { width:auto; flex:1 1 120px; }
   .menu, .menu-opciones { width:min(340px, calc(100vw - 24px)); }
 }
+
+/* Barras de scroll delgadas y con espacio propio: nunca tapan el último carácter del texto */
+* { scrollbar-width:thin; scrollbar-color:var(--borde) transparent; }
+.codigo { padding-right:18px; }
+.cuerpo > .tabla, .cuerpo > .resumen { margin-right:10px; }
