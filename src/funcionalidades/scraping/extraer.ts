@@ -103,7 +103,10 @@ async function pulsarBotonesDeDescarga(
     if (/^https?:/i.test(u) && !botones.has(u)) botones.set(u, { url: u, origen: `botón "${etiqueta}"` });
   };
 
-  pagina.on("download", (d) => registrar(d.url()));
+  pagina.on("download", (d) => {
+    registrar(d.url());
+    void d.cancel().catch(() => undefined); // solo interesa el enlace; no se guarda ningún archivo
+  });
   // A nivel de contexto: también captura las ventanas nuevas desde su primera petición.
   contexto.on("request", (r) => {
     if (r.isNavigationRequest() && r.url() !== urlInicial.toString()) registrar(r.url());
@@ -142,7 +145,9 @@ async function obtenerRenderizada(url: URL, pulsarBotones: boolean): Promise<Pag
   let navegador: import("playwright").Browser | undefined;
   try {
     const { chromium } = await import("playwright");
-    navegador = await chromium.launch({ headless: true });
+    // Con NAVEGADOR_REMOTO_WS (solo servidor) se usa un navegador remoto, p. ej. Browserless.
+    const remoto = process.env.NAVEGADOR_REMOTO_WS;
+    navegador = remoto ? await chromium.connectOverCDP(remoto) : await chromium.launch({ headless: true });
     const contexto = await navegador.newContext({ userAgent: "Mozilla/5.0 (compatible; PanelScraping/0.1)" });
     const pagina = await contexto.newPage();
     const botones = new Map<string, EnlaceBoton>();
@@ -183,7 +188,8 @@ async function obtenerRenderizada(url: URL, pulsarBotones: boolean): Promise<Pag
 
 export function renderizadoDisponible(): boolean {
   if (process.env.RENDERIZADO_HABILITADO) return process.env.RENDERIZADO_HABILITADO === "true";
-  return !process.env.VERCEL; // Chromium no corre en las funciones de Vercel con esta configuración
+  if (process.env.NAVEGADOR_REMOTO_WS) return true;
+  return !process.env.VERCEL; // Chromium local no corre en las funciones de Vercel: allí hace falta un navegador remoto
 }
 
 const LIMITE_HTML_RESPUESTA = 3_000_000; // Vercel limita la respuesta de una función a 4,5 MB
