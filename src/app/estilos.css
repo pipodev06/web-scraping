@@ -52,14 +52,14 @@ code { font:11.5px ui-monospace,Consolas,monospace; word-break:break-all; }
 .cuerpo { flex:1; min-height:0; overflow:auto; padding:8px; display:flex; flex-direction:column; }
 .barra { flex:none; display:flex; justify-content:space-between; align-items:center; color:var(--tenue); margin-bottom:6px; }
 .barra button { margin-left:4px; padding:3px 10px; background:var(--borde); color:var(--texto); }
-.lista { list-style:none; margin:0; padding:0; flex:1; min-height:0; overflow:auto; }
-.lista li { display:flex; align-items:center; gap:8px; padding:4px 2px; border-bottom:1px solid var(--borde); }
-.lista a { color:var(--acento); word-break:break-all; flex:1; text-decoration:none; }
+.lista { list-style:none; margin:0; padding:0 6px 0 0; flex:1; min-height:0; overflow:auto; scrollbar-gutter:stable; }
+.lista li { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; padding:4px 2px; border-bottom:1px solid var(--borde); }
+.lista a { color:var(--acento); word-break:break-all; flex:1 1 200px; min-width:0; text-decoration:none; }
 .lista a:hover { text-decoration:underline; }
 .miniatura { width:32px; height:32px; object-fit:cover; border-radius:4px; background:var(--fondo); flex:none; }
 .chip { font-size:11px; background:var(--chip-fondo); color:var(--chip-texto); border-radius:4px; padding:1px 6px; white-space:nowrap; }
 .chip.tenue { background:var(--borde); color:var(--tenue); }
-.texto { color:var(--tenue); font-size:12px; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.texto { color:var(--tenue); font-size:12px; flex:0 1 auto; min-width:0; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vacio { color:var(--tenue); text-align:center; padding:12px; margin:0; }
 .inicial { margin-top:20px; }
 .tabla { width:100%; border-collapse:collapse; } .tabla th,.tabla td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--borde); word-break:break-word; }
@@ -87,3 +87,12 @@ button, .opcion-menu { display:inline-flex; align-items:center; gap:6px; }
 /* Controles del encabezado: misma altura exacta */
 .cabecera button, .cabecera input[type="text"] { height:32px; }
 .cabecera button { padding-top:0; padding-bottom:0; justify-content:center; }
+
+/* Ventanas angostas: el encabezado pasa a varias filas y nada se desborda */
+@media (max-width: 760px) {
+  .cabecera { flex-wrap:wrap; gap:8px; }
+  .formulario { order:3; flex:1 1 100%; flex-wrap:wrap; }
+  .formulario > input { flex:1 1 140px; }
+  .selector { width:auto; flex:1 1 120px; }
+  .menu, .menu-opciones { width:min(340px, calc(100vw - 24px)); }
+}
