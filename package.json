@@ -22,5 +22,14 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"
+  },
+  "description": "Panel web para extraer enlaces, imágenes, videos, descargas, etiquetas y HTML de una página",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pipodev06/web-scraping.git"
   }
 }
