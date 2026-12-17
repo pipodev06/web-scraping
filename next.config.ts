@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
 
-const configuracion: NextConfig = {};
+const configuracion: NextConfig = { serverExternalPackages: ["playwright"] };
 
 export default configuracion;

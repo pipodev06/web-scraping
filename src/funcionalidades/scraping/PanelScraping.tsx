@@ -4,11 +4,11 @@ import { useMemo, useState } from "react";
 import type { RecursoHallado, ResultadoScraping } from "./tipos";
 
 type Pestana =
-  | "resumen" | "enlaces" | "imagenes" | "videos" | "audios"
+  | "resumen" | "descargas" | "enlaces" | "imagenes" | "videos" | "audios"
   | "documentos" | "scripts" | "estilos" | "iframes" | "meta" | "etiquetas" | "html";
 
 const NOMBRES: Record<Pestana, string> = {
-  resumen: "Resumen", enlaces: "Enlaces", imagenes: "Imágenes", videos: "Videos", audios: "Audios",
+  resumen: "Resumen", descargas: "Descargas", enlaces: "Enlaces", imagenes: "Imágenes", videos: "Videos", audios: "Audios",
   documentos: "Archivos", scripts: "Scripts", estilos: "CSS", iframes: "Iframes",
   meta: "Meta", etiquetas: "Etiquetas", html: "HTML",
 };
@@ -31,6 +31,7 @@ export function PanelScraping() {
   const [error, setError] = useState("");
   const [datos, setDatos] = useState<ResultadoScraping | null>(null);
   const [pestana, setPestana] = useState<Pestana>("resumen");
+  const [renderizar, setRenderizar] = useState(true);
   const [filtro, setFiltro] = useState("");
 
   async function extraer(e: React.FormEvent) {
@@ -41,7 +42,7 @@ export function PanelScraping() {
       const r = await fetch("/api/extraer", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url, renderizar }),
       });
       const json = await r.json();
       if (!r.ok) throw new Error(json.error ?? "No se pudo extraer la página.");
@@ -59,6 +60,7 @@ export function PanelScraping() {
   const conteos = useMemo<Record<Pestana, number>>(
     () => ({
       resumen: 0,
+      descargas: datos?.descargas.length ?? 0,
       enlaces: datos?.enlaces.length ?? 0,
       imagenes: datos?.imagenes.length ?? 0,
       videos: datos?.videos.length ?? 0,
@@ -145,6 +147,7 @@ export function PanelScraping() {
           </>
         );
       }
+      case "descargas": return listaRecursos(datos.descargas);
       case "imagenes": return listaRecursos(datos.imagenes, "imagen");
       case "videos": return listaRecursos(datos.videos);
       case "audios": return listaRecursos(datos.audios);
@@ -191,6 +194,10 @@ export function PanelScraping() {
         />
         <button disabled={cargando}>{cargando ? "Analizando…" : "Extraer"}</button>
       </form>
+      <label className="opcion">
+        <input type="checkbox" checked={renderizar} onChange={(e) => setRenderizar(e.target.checked)} />
+        Ejecutar JavaScript (más lento, detecta contenido dinámico y medios cargados por red)
+      </label>
 
       {error && <p role="alert" className="error">{error}</p>}
 

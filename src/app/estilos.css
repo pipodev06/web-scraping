@@ -33,3 +33,5 @@ button:disabled { opacity:.6; cursor:wait; }
 .codigo { margin:0; max-height:600px; overflow:auto; background:var(--fondo); border-radius:8px; padding:14px; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; word-break:break-all; }
 dl { display:grid; grid-template-columns:140px 1fr; gap:6px 12px; } dt { color:var(--tenue); } dd { margin:0; word-break:break-all; }
 .encabezados { list-style:none; padding:0; margin:0; } .encabezados b { color:var(--acento); margin-right:6px; font-size:12px; }
+.opcion { display:flex; gap:8px; align-items:center; margin-top:10px; color:var(--tenue); font-size:14px; }
+.opcion input { padding:0; }

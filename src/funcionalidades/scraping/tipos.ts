@@ -18,6 +18,7 @@ export type ResultadoScraping = {
   estilos: RecursoHallado[];
   iframes: RecursoHallado[];
   otros: RecursoHallado[];
+  descargas: RecursoHallado[];
   meta: EtiquetaMeta[];
   encabezados: Encabezado[];
   etiquetas: { etiqueta: string; cantidad: number }[];

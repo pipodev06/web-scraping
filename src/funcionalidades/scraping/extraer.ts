@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { chromium } from "playwright";
 import { validarUrlPublica } from "./seguridad";
 import type { RecursoHallado, ResultadoScraping } from "./tipos";
 
@@ -68,14 +69,60 @@ async function leerLimitado(respuesta: Response): Promise<string> {
   return Buffer.concat(trozos).toString("utf-8");
 }
 
-export async function extraerPagina(urlTexto: string): Promise<ResultadoScraping> {
-  const url = await validarUrlPublica(urlTexto);
+type Pagina = { html: string; estado: number; tipoContenido: string; urlFinal: URL; mediaRed: string[] };
+
+async function obtenerEstatica(url: URL): Promise<Pagina> {
   const { respuesta, urlFinal } = await descargar(url);
   const tipoContenido = respuesta.headers.get("content-type") ?? "";
   if (!/html|xml/i.test(tipoContenido)) {
     throw new Error(`El recurso no es una página HTML (${tipoContenido || "tipo desconocido"}).`);
   }
-  const html = await leerLimitado(respuesta);
+  return { html: await leerLimitado(respuesta), estado: respuesta.status, tipoContenido, urlFinal, mediaRed: [] };
+}
+
+/** Renderiza con Chromium (ejecuta JavaScript) y captura los medios que la página pide por red. */
+async function obtenerRenderizada(url: URL): Promise<Pagina> {
+  const navegador = await chromium.launch({ headless: true });
+  try {
+    const contexto = await navegador.newContext({ userAgent: "Mozilla/5.0 (compatible; PanelScraping/0.1)" });
+    const pagina = await contexto.newPage();
+    const hostsPermitidos = new Map<string, boolean>();
+    await pagina.route("**/*", async (ruta) => {
+      const destino = ruta.request().url();
+      if (!/^https?:/i.test(destino)) return ruta.continue();
+      const host = new URL(destino).hostname;
+      if (!hostsPermitidos.has(host)) {
+        hostsPermitidos.set(host, await validarUrlPublica(destino).then(() => true, () => false));
+      }
+      return hostsPermitidos.get(host) ? ruta.continue() : ruta.abort("blockedbyclient");
+    });
+    const mediaRed = new Set<string>();
+    pagina.on("response", (r) => {
+      const tipo = r.headers()["content-type"] ?? "";
+      const ext = extensionDe(r.url());
+      if (/^(video|audio)\//i.test(tipo) || ["m3u8", "mpd", "mp4", "mp3", "webm"].includes(ext)) mediaRed.add(r.url());
+    });
+    const respuesta = await pagina.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 20_000 });
+    await pagina.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
+    const html = await pagina.content();
+    if (Buffer.byteLength(html) > LIMITE_BYTES) throw new Error("La página supera el límite de 5 MB.");
+    return {
+      html,
+      estado: respuesta?.status() ?? 200,
+      tipoContenido: respuesta?.headers()["content-type"] ?? "text/html",
+      urlFinal: new URL(pagina.url()),
+      mediaRed: [...mediaRed],
+    };
+  } finally {
+    await navegador.close();
+  }
+}
+
+export async function extraerPagina(urlTexto: string, renderizar = false): Promise<ResultadoScraping> {
+  const url = await validarUrlPublica(urlTexto);
+  const { html, estado, tipoContenido, urlFinal, mediaRed } = renderizar
+    ? await obtenerRenderizada(url)
+    : await obtenerEstatica(url);
   const $ = cheerio.load(html);
   const base = urlFinal.toString();
 
@@ -92,7 +139,7 @@ export async function extraerPagina(urlTexto: string): Promise<ResultadoScraping
 
   const grupos: Record<string, Map<string, RecursoHallado>> = {
     imagenes: new Map(), videos: new Map(), audios: new Map(), documentos: new Map(),
-    scripts: new Map(), estilos: new Map(), iframes: new Map(), otros: new Map(),
+    scripts: new Map(), estilos: new Map(), iframes: new Map(), otros: new Map(), descargas: new Map(),
   };
   const agregar = (grupo: string, valor: string | undefined, origen: string) => {
     const u = absoluta(valor);
@@ -132,8 +179,20 @@ export async function extraerPagina(urlTexto: string): Promise<ResultadoScraping
     if (!u || !/^https?:/i.test(u)) return;
     const texto = $(el).text().replace(/\s+/g, " ").trim().slice(0, 120);
     if (!enlaces.has(u)) enlaces.set(u, { url: u, texto, externo: new URL(u).host !== origenHost });
+    const ext = extensionDe(u);
+    const esArchivo = ["videos", "audios", "documentos"].includes(categoriaPorExtension(ext) ?? "");
+    if ($(el).is("[download]")) agregar("descargas", u, "a[download]");
+    else if (esArchivo) agregar("descargas", u, `archivo .${ext}`);
+    else if (/descarg|download/i.test(`${texto} ${u}`) && !/^(\/|#)?$/.test(new URL(u).pathname)) agregar("descargas", u, "texto/URL de descarga");
     const cat = categoriaPorExtension(extensionDe(u));
     if (cat && cat !== "scripts" && cat !== "estilos") agregar(cat, u, "a[href]");
+  });
+
+  mediaRed.forEach((u) => {
+    const ext = extensionDe(u);
+    const g = ["mp3", "wav", "ogg", "m4a", "aac"].includes(ext) ? "audios" : "videos";
+    agregar(g, u, "red");
+    if (ext === "mp4" || ext === "mp3") agregar("descargas", u, `red .${ext}`);
   });
 
   const meta = $("meta")
@@ -157,7 +216,7 @@ export async function extraerPagina(urlTexto: string): Promise<ResultadoScraping
   const lista = (g: string) => [...grupos[g].values()];
   return {
     urlFinal: urlFinal.toString(),
-    estado: respuesta.status,
+    estado,
     tipoContenido,
     bytes: Buffer.byteLength(html),
     titulo: $("title").first().text().trim(),
@@ -170,6 +229,7 @@ export async function extraerPagina(urlTexto: string): Promise<ResultadoScraping
     estilos: lista("estilos"),
     iframes: lista("iframes"),
     otros: lista("otros"),
+    descargas: lista("descargas"),
     meta,
     encabezados,
     etiquetas,
