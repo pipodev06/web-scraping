@@ -3,7 +3,7 @@
 import {
   IconBraces, IconBrandCss3, IconBrandHtml5, IconBrandJavascript, IconFileCode, IconBrowser, IconCode,
   IconCopy, IconDownload, IconFile, IconFileSpreadsheet, IconHistory, IconLayoutList, IconLink,
-  IconMenu2, IconMoon, IconMusic, IconPhoto, IconSearch, IconSun, IconTags, IconTarget, IconTrash, IconVideo,
+  IconMenu2, IconMoon, IconPick, IconMusic, IconPhoto, IconSearch, IconSun, IconTags, IconTarget, IconTrash, IconVideo,
   IconX, IconClick, IconSelector,
   type Icon,
 } from "@tabler/icons-react";
@@ -270,7 +270,7 @@ export function PanelScraping() {
   return (
     <main className="panel">
       <header className="cabecera">
-        <h1>Panel de scraping</h1>
+        <h1><IconPick size={20} stroke={2} />Panel de scraping</h1>
         <form onSubmit={extraer} className="formulario">
           <input
             type="text" value={url} onChange={(e) => setUrl(e.target.value)}
