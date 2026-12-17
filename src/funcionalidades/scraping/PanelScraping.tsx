@@ -182,26 +182,24 @@ export function PanelScraping() {
 
   return (
     <main className="panel">
-      <header>
+      <header className="cabecera">
         <h1>Panel de scraping</h1>
-        <p>Pega una URL y extrae enlaces, imágenes, videos, etiquetas y HTML.</p>
+        <form onSubmit={extraer} className="formulario">
+          <input
+            type="text" value={url} onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://ejemplo.com" aria-label="URL a analizar" required autoFocus
+          />
+          <label className="opcion" title="Más lento: detecta contenido dinámico y medios cargados por red">
+            <input type="checkbox" checked={renderizar} onChange={(e) => setRenderizar(e.target.checked)} />
+            Ejecutar JavaScript
+          </label>
+          <button disabled={cargando}>{cargando ? "Analizando…" : "Extraer"}</button>
+        </form>
       </header>
-
-      <form onSubmit={extraer} className="formulario">
-        <input
-          type="text" value={url} onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://ejemplo.com" aria-label="URL a analizar" required autoFocus
-        />
-        <button disabled={cargando}>{cargando ? "Analizando…" : "Extraer"}</button>
-      </form>
-      <label className="opcion">
-        <input type="checkbox" checked={renderizar} onChange={(e) => setRenderizar(e.target.checked)} />
-        Ejecutar JavaScript (más lento, detecta contenido dinámico y medios cargados por red)
-      </label>
 
       {error && <p role="alert" className="error">{error}</p>}
 
-      {datos && (
+      {datos ? (
         <section className="resultados">
           <nav className="pestanas" role="tablist">
             {(Object.keys(NOMBRES) as Pestana[]).map((p) => (
@@ -217,6 +215,8 @@ export function PanelScraping() {
           )}
           <div className="cuerpo">{contenido()}</div>
         </section>
+      ) : (
+        !error && <p className="vacio inicial">Ingresa una URL para ver sus enlaces, imágenes, videos, descargas, etiquetas y HTML.</p>
       )}
     </main>
   );
