@@ -247,11 +247,11 @@ export async function extraerPagina(urlTexto: string, opciones: OpcionesExtracci
     imagenes: new Map(), videos: new Map(), audios: new Map(), documentos: new Map(),
     scripts: new Map(), estilos: new Map(), iframes: new Map(), otros: new Map(), descargas: new Map(),
   };
-  const agregar = (grupo: string, valor: string | undefined, origen: string) => {
+  const agregar = (grupo: string, valor: string | undefined, origen: string, sobrescribir = false) => {
     const u = absoluta(valor);
     if (!u) return;
     const ext = extensionDe(u);
-    grupos[grupo].set(u, { url: u, tipo: grupo, extension: ext, origen });
+    if (sobrescribir || !grupos[grupo].has(u)) grupos[grupo].set(u, { url: u, tipo: grupo, extension: ext, origen });
   };
 
   $("img").each((_, el) => {
@@ -295,7 +295,7 @@ export async function extraerPagina(urlTexto: string, opciones: OpcionesExtracci
   });
 
   botones.forEach(({ url: u, origen }) => {
-    agregar("descargas", u, origen);
+    agregar("descargas", u, origen, true);
     const cat = categoriaPorExtension(extensionDe(u));
     if (cat && cat !== "scripts" && cat !== "estilos") agregar(cat, u, origen);
   });
