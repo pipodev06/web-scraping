@@ -28,9 +28,25 @@ export function ipDe(peticion: Request): string {
   return reenviada || peticion.headers.get("x-real-ip") || "desconocida";
 }
 
+/**
+ * Tope diario global de análisis con JavaScript (protege el cupo del navegador remoto).
+ * Aproximado: en Vercel cada instancia lleva su propia cuenta. Se reinicia cada día (UTC).
+ */
+const diario = { dia: "", cuenta: 0 };
+export function consumirCupoDiario(maximo: number): boolean {
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (diario.dia !== hoy) {
+    diario.dia = hoy;
+    diario.cuenta = 0;
+  }
+  if (diario.cuenta >= maximo) return false;
+  diario.cuenta++;
+  return true;
+}
+
 /** Limita cuántos navegadores Chromium corren a la vez. */
 let activos = 0;
-export function tomarNavegador(maximo = 2): (() => void) | null {
+export function tomarNavegador(maximo: number): (() => void) | null {
   if (activos >= maximo) return null;
   activos++;
   let liberado = false;

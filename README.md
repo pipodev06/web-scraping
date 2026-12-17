@@ -8,19 +8,49 @@ Extrae enlaces, imágenes, videos, descargas, etiquetas y HTML de una página we
     pnpm exec playwright install chromium   # solo para ejecutar JavaScript en local
     pnpm dev
 
-Para analizar una web en `localhost`: `PERMITIR_LOCALHOST=true pnpm dev` (nunca funciona en producción).
+En local se usa el Chromium instalado: no hace falta navegador remoto.
+Para analizar una web que corre en tu máquina: `PERMITIR_LOCALHOST=true pnpm dev`
+(solo `localhost`, `127.0.0.1` y `::1`; nunca funciona en producción).
+
+## Opciones del panel (menú de tres líneas)
+
+- **Ejecutar JavaScript:** detecta contenido dinámico y medios cargados por red.
+- **Pulsar descargas:** pulsa los botones «Descargar» y registra a dónde llevan. Apagado por defecto porque alarga
+  la sesión del navegador (y gasta más cupo remoto). Las descargas directas se cancelan: no se guarda ningún archivo.
+- **Selector CSS:** extrae solo los elementos que coinciden.
 
 ## Despliegue en Vercel
 
-- Importa el repo desde el portal de Vercel.
-- Chromium no corre en las funciones de Vercel. Para ejecutar JavaScript, define en el proyecto la variable
-  `NAVEGADOR_REMOTO_WS` (endpoint de un navegador remoto, p. ej. Browserless). Es un secreto: solo servidor.
-  Sin ella, el panel analiza el HTML sin ejecutar JavaScript y lo avisa.
-- Refuerza el límite de peticiones (en memoria, por instancia) con una regla de Rate Limiting en el Firewall de Vercel.
-- Variables posibles: ver `.env.example`.
+Importa el repo desde el portal de Vercel. Chromium no corre en las funciones de Vercel, así que:
+
+| Situación | Resultado |
+| --- | --- |
+| Sin `NAVEGADOR_REMOTO_WS` | Analiza el HTML sin ejecutar JavaScript y muestra un aviso amarillo. Pulsar descargas no hace nada. |
+| Con `NAVEGADOR_REMOTO_WS` válido | Ejecuta JavaScript en el navegador remoto. |
+| Con valor inválido o cupo agotado del servicio | El análisis con JavaScript devuelve un error. |
+| Se alcanza `LIMITE_JS_DIARIO` | Analiza sin JavaScript y lo avisa; se reinicia al día siguiente (UTC). |
+
+## Variables de entorno (todas opcionales, ver `.env.example`)
+
+| Variable | Para qué sirve | Por defecto |
+| --- | --- | --- |
+| `NAVEGADOR_REMOTO_WS` | Endpoint de un navegador remoto (p. ej. Browserless). Es un secreto. | vacío |
+| `RENDERIZADO_HABILITADO` | `true`/`false` fuerza el renderizado con JavaScript. Vacío = automático (activo en local o con navegador remoto; apagado en Vercel sin él). | vacío |
+| `PERMITIR_LOCALHOST` | Solo `pnpm dev`: permite `localhost`/`127.0.0.1`. | vacío (desactivado) |
+| `LIMITE_PETICIONES_POR_MINUTO` | Por IP, sin JavaScript. | 20 |
+| `LIMITE_JS_POR_MINUTO` | Por IP, con JavaScript. | 6 |
+| `LIMITE_JS_DIARIO` | Total diario con JavaScript en todo el servidor. | 100 |
+| `NAVEGADORES_SIMULTANEOS` | Navegadores abiertos a la vez. | 2 |
+
+Cuidar el cupo del navegador remoto: baja `LIMITE_JS_DIARIO`, deja «Pulsar descargas» apagado y, si quieres cortar
+el gasto de inmediato, pon `RENDERIZADO_HABILITADO=false`.
+
+Los contadores de límites viven en memoria: en Vercel cada instancia lleva su propia cuenta, así que son aproximados.
+Refuerza el límite por IP con una regla de Rate Limiting en el Firewall de Vercel. Un tope exacto requeriría un
+almacenamiento externo (por ejemplo Redis del Marketplace).
 
 ## Notas
 
 - El historial se guarda solo en el navegador de cada persona (máx. 50 entradas).
-- Los botones de descarga se pulsan para registrar sus enlaces; no se guarda ningún archivo en el servidor.
 - No captura descargas generadas en el navegador (URL `blob:`) ni formularios `POST`.
+- Se bloquean redes privadas y locales (protección SSRF), límite de 5 MB por página y 15 s de espera.

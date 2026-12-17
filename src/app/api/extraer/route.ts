@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { configuracion } from "@/funcionalidades/scraping/configuracion";
 import { consumirCupo, ipDe } from "@/funcionalidades/scraping/limitador";
 import { extraerPagina } from "@/funcionalidades/scraping/extraer";
 
@@ -14,7 +15,7 @@ export async function POST(peticion: Request) {
   if (!cuerpo.success) {
     return Response.json({ error: cuerpo.error.issues[0]?.message ?? "Datos inválidos." }, { status: 400 });
   }
-  const cupo = consumirCupo(`${ipDe(peticion)}:${cuerpo.data.renderizar ? "js" : "est"}`, cuerpo.data.renderizar ? 6 : 20);
+  const cupo = consumirCupo(`${ipDe(peticion)}:${cuerpo.data.renderizar ? "js" : "est"}`, cuerpo.data.renderizar ? configuracion.jsPorMinuto() : configuracion.peticionesPorMinuto());
   if (!cupo.permitido) {
     return Response.json(
       { error: `Demasiadas solicitudes. Intenta de nuevo en ${cupo.reintentarEnSegundos} s.` },

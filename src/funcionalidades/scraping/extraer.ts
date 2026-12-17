@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
-import { tomarNavegador } from "./limitador";
+import { configuracion } from "./configuracion";
+import { consumirCupoDiario, tomarNavegador } from "./limitador";
 import { validarUrlPublica } from "./seguridad";
 import type { RecursoHallado, ResultadoScraping } from "./tipos";
 
@@ -96,8 +97,9 @@ async function pulsarBotonesDeDescarga(
   contexto: import("playwright").BrowserContext,
   urlInicial: URL,
   botones: Map<string, EnlaceBoton>,
+  presupuestoMs: number,
 ) {
-  const limite = Date.now() + 25_000;
+  const limite = Date.now() + presupuestoMs;
   let etiqueta = "";
   const registrar = (u: string) => {
     if (/^https?:/i.test(u) && !botones.has(u)) botones.set(u, { url: u, origen: `botón "${etiqueta}"` });
@@ -140,13 +142,14 @@ async function pulsarBotonesDeDescarga(
 
 /** Renderiza con Chromium (ejecuta JavaScript) y captura los medios que la página pide por red. */
 async function obtenerRenderizada(url: URL, pulsarBotones: boolean): Promise<Pagina> {
-  const liberar = tomarNavegador();
+  const liberar = tomarNavegador(configuracion.navegadoresSimultaneos());
   if (!liberar) throw new Error("Hay demasiados análisis con JavaScript en curso. Intenta de nuevo en unos segundos.");
   let navegador: import("playwright").Browser | undefined;
   try {
     const { chromium } = await import("playwright");
     // Con NAVEGADOR_REMOTO_WS (solo servidor) se usa un navegador remoto, p. ej. Browserless.
     const remoto = process.env.NAVEGADOR_REMOTO_WS;
+    const tiempos = remoto ? { carga: 12_000, red: 3_000, botones: 12_000 } : { carga: 20_000, red: 8_000, botones: 25_000 };
     navegador = remoto ? await chromium.connectOverCDP(remoto) : await chromium.launch({ headless: true });
     const contexto = await navegador.newContext({ userAgent: "Mozilla/5.0 (compatible; PanelScraping/0.1)" });
     const pagina = await contexto.newPage();
@@ -167,9 +170,9 @@ async function obtenerRenderizada(url: URL, pulsarBotones: boolean): Promise<Pag
       const ext = extensionDe(r.url());
       if (/^(video|audio)\//i.test(tipo) || ["m3u8", "mpd", "mp4", "mp3", "webm"].includes(ext)) mediaRed.add(r.url());
     });
-    const respuesta = await pagina.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 20_000 });
-    await pagina.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
-    if (pulsarBotones) await pulsarBotonesDeDescarga(pagina, contexto, url, botones);
+    const respuesta = await pagina.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: tiempos.carga });
+    await pagina.waitForLoadState("networkidle", { timeout: tiempos.red }).catch(() => undefined);
+    if (pulsarBotones) await pulsarBotonesDeDescarga(pagina, contexto, url, botones, tiempos.botones);
     const html = await pagina.content();
     if (Buffer.byteLength(html) > LIMITE_BYTES) throw new Error("La página supera el límite de 5 MB.");
     return {
@@ -202,6 +205,9 @@ export async function extraerPagina(urlTexto: string, opciones: OpcionesExtracci
   if (renderizar && !renderizadoDisponible()) {
     renderizar = false;
     aviso = "El renderizado con JavaScript no está disponible en este servidor; se analizó el HTML sin ejecutar JavaScript.";
+  } else if (renderizar && !consumirCupoDiario(configuracion.jsPorDia())) {
+    renderizar = false;
+    aviso = `Se alcanzó el límite diario de análisis con JavaScript (${configuracion.jsPorDia()}); se analizó el HTML sin ejecutar JavaScript.`;
   }
   const { html, estado, tipoContenido, urlFinal, mediaRed, botones } = renderizar
     ? await obtenerRenderizada(url, opciones.pulsarBotones ?? false)

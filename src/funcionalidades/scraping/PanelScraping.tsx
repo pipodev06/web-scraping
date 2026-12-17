@@ -47,7 +47,7 @@ export function PanelScraping() {
   const [url, setUrl] = useState("");
   const [selector, setSelector] = useState("");
   const [renderizar, setRenderizar] = useState(true);
-  const [pulsarBotones, setPulsarBotones] = useState(true);
+  const [pulsarBotones, setPulsarBotones] = useState(false);
   const [usarSelector, setUsarSelector] = useState(false);
   const [menu, setMenu] = useState<"opciones" | "historial" | null>(null);
   const [tema, setTema] = useState<"oscuro" | "claro">("oscuro");
