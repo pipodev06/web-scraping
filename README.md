@@ -1,18 +1,21 @@
 <div align="center">
 
+<p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="imagenes/banner-oscuro.svg">
   <img src="imagenes/banner.svg" alt="Panel de scraping: extrae enlaces, imágenes, videos, archivos y HTML de una página" width="100%">
 </picture>
+</p>
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-4F7F78?style=flat-square&labelColor=2D3235)
 ![Playwright 1.66](https://img.shields.io/badge/Playwright-1.66-4F7F78?style=flat-square&labelColor=2D3235)
 ![TypeScript](https://img.shields.io/badge/TypeScript-estricto-4F7F78?style=flat-square&labelColor=2D3235)
-![Licencia MIT](https://img.shields.io/badge/licencia-MIT-4F7F78?style=flat-square&labelColor=2D3235)
 
-[Funciones](#funciones) · [Instalación](#instalación) · [Uso](#uso) · [Configuración](#configuración) · [Seguridad](#seguridad) · [Despliegue](#despliegue)
+[Funciones](#funciones) · [Cómo funciona](#cómo-funciona) · [Instalación](#instalación) · [Uso](#uso) · [Configuración](#configuración) · [Seguridad](#seguridad) · [Despliegue](#despliegue)
 
 </div>
+
+![Panel de scraping con los enlaces extraídos de una página y las pestañas de cada tipo de recurso](imagenes/portada.png)
 
 ## Funciones
 
@@ -21,6 +24,21 @@
 | **Enlaces** internos y externos · imágenes (incluye `srcset` y `og:image`) · videos (`.mp4`, `.webm`, `.m3u8`…) · audios · archivos (`pdf`, `zip`, `csv`…) · scripts, CSS e iframes · **selector CSS** para extraer solo lo que coincide | **Ejecutar JavaScript** con Chromium (Playwright), que también registra los medios que la página carga por red · **pulsar descargas**: pulsa los botones «Descargar» y registra a dónde llevan, sin guardar ningún archivo |
 | **Descargas** | **Resultados** |
 | **Detecta** `<a download>`, enlaces a archivos y enlaces con «descargar» o «download» | **Exportar** a JSON completo o CSV de la pestaña actual, compatible con Excel · historial en el navegador (máx. 50 entradas), sin base de datos · modo claro y oscuro |
+
+## Cómo funciona
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="imagenes/flujo-oscuro.svg">
+  <img src="imagenes/flujo.svg" alt="El panel pide la extracción a la API, que lee la página con o sin Chromium; Cheerio extrae los datos y el resultado vuelve al panel" width="100%">
+</picture>
+</p>
+
+| Pieza | Qué hace |
+|---|---|
+| **Panel** | Envía la URL y las opciones, muestra el resultado por pestañas y guarda el historial en el navegador. |
+| **`/api/extraer`** | Valida la URL y aplica los límites por IP y el tope diario. |
+| **Extracción** | Descarga el HTML o abre la página con Chromium (Playwright), y Cheerio saca los datos. |
 
 ## Requisitos
 
