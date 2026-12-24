@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="imagenes/banner-oscuro.svg">
-  <img src="imagenes/banner.svg" alt="Panel de scraping: herramienta web hecha con Next.js y Playwright" width="100%">
+  <img src="imagenes/banner.svg" alt="Panel de scraping: extrae enlaces, imágenes, videos, archivos y HTML de una página" width="100%">
 </picture>
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-4F7F78?style=flat-square&labelColor=2D3235)
@@ -16,17 +16,11 @@
 
 ## Funciones
 
-- **Extracción completa:** enlaces (internos y externos), imágenes (incluye `srcset` y `og:image`), videos
-  (`.mp4`, `.webm`, `.m3u8`…), audios, archivos (`pdf`, `zip`, `csv`…), scripts, CSS e iframes.
-- **Descargas:** detecta `<a download>`, enlaces a archivos y enlaces con «descargar» / «download».
-- **Ejecutar JavaScript:** renderiza la página con Chromium (Playwright) para ver contenido dinámico y los medios que
-  la página carga por red.
-- **Pulsar descargas:** pulsa los botones «Descargar» y registra a dónde llevan (descargas directas, ventanas nuevas,
-  redirecciones, enlaces en modales). No se guarda ningún archivo.
-- **Selector CSS:** extrae solo los elementos que coinciden.
-- **Exportar:** JSON completo o CSV de la pestaña actual (compatible con Excel).
-- **Historial local:** en el navegador de cada persona (máx. 50 entradas), sin base de datos.
-- **Modo claro y oscuro**, interfaz compacta con scroll solo dentro de los contenedores.
+| Extracción | Contenido dinámico |
+|---|---|
+| **Enlaces** internos y externos · imágenes (incluye `srcset` y `og:image`) · videos (`.mp4`, `.webm`, `.m3u8`…) · audios · archivos (`pdf`, `zip`, `csv`…) · scripts, CSS e iframes · **selector CSS** para extraer solo lo que coincide | **Ejecutar JavaScript** con Chromium (Playwright), que también registra los medios que la página carga por red · **pulsar descargas**: pulsa los botones «Descargar» y registra a dónde llevan, sin guardar ningún archivo |
+| **Descargas** | **Resultados** |
+| **Detecta** `<a download>`, enlaces a archivos y enlaces con «descargar» o «download» | **Exportar** a JSON completo o CSV de la pestaña actual, compatible con Excel · historial en el navegador (máx. 50 entradas), sin base de datos · modo claro y oscuro |
 
 ## Requisitos
 
