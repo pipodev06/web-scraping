@@ -1,9 +1,20 @@
-# Panel de scraping
+<div align="center">
 
-Panel web para analizar una página: pegas una URL y obtienes sus enlaces, imágenes, videos, audios, archivos y
-enlaces de descarga, etiquetas `meta`, encabezados, conteo de etiquetas y el HTML completo.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="imagenes/banner-oscuro.svg">
+  <img src="imagenes/banner.svg" alt="Panel de scraping: herramienta web hecha con Next.js y Playwright" width="100%">
+</picture>
 
-## Características
+![Next.js 16](https://img.shields.io/badge/Next.js-16-4F7F78?style=flat-square&labelColor=2D3235)
+![Playwright 1.66](https://img.shields.io/badge/Playwright-1.66-4F7F78?style=flat-square&labelColor=2D3235)
+![TypeScript](https://img.shields.io/badge/TypeScript-estricto-4F7F78?style=flat-square&labelColor=2D3235)
+![Licencia MIT](https://img.shields.io/badge/licencia-MIT-4F7F78?style=flat-square&labelColor=2D3235)
+
+[Funciones](#funciones) · [Instalación](#instalación) · [Uso](#uso) · [Configuración](#configuración) · [Seguridad](#seguridad) · [Despliegue](#despliegue)
+
+</div>
+
+## Funciones
 
 - **Extracción completa:** enlaces (internos y externos), imágenes (incluye `srcset` y `og:image`), videos
   (`.mp4`, `.webm`, `.m3u8`…), audios, archivos (`pdf`, `zip`, `csv`…), scripts, CSS e iframes.
@@ -22,7 +33,7 @@ enlaces de descarga, etiquetas `meta`, encabezados, conteo de etiquetas y el HTM
 - Node.js 22 o superior
 - [pnpm](https://pnpm.io)
 
-## Instalación y uso local
+## Instalación
 
 ```bash
 pnpm install
@@ -40,8 +51,6 @@ PERMITIR_LOCALHOST=true pnpm dev
 
 Solo admite `localhost`, `127.0.0.1` y `::1`, y nunca funciona en producción.
 
-### Scripts
-
 | Comando | Qué hace |
 | --- | --- |
 | `pnpm dev` | Servidor de desarrollo |
@@ -49,7 +58,7 @@ Solo admite `localhost`, `127.0.0.1` y `::1`, y nunca funciona en producción.
 | `pnpm start` | Sirve la compilación |
 | `pnpm typecheck` | Verifica los tipos de TypeScript |
 
-## Opciones del panel
+## Uso
 
 El botón de tres líneas, junto a **Extraer**, abre las opciones:
 
@@ -59,7 +68,7 @@ El botón de tres líneas, junto a **Extraer**, abre las opciones:
 | Pulsar descargas | Pulsa los botones «Descargar». Apagado por defecto: alarga la sesión del navegador. |
 | Selector CSS | Muestra un campo para extraer solo los elementos que coinciden. |
 
-## Variables de entorno
+## Configuración
 
 Todas son opcionales y solo de servidor (nunca con prefijo `NEXT_PUBLIC_`). Copia `.env.example` a `.env` para usarlas.
 
@@ -73,10 +82,19 @@ Todas son opcionales y solo de servidor (nunca con prefijo `NEXT_PUBLIC_`). Copi
 | `LIMITE_JS_DIARIO` | Total diario con JavaScript en todo el servidor. | 100 |
 | `NAVEGADORES_SIMULTANEOS` | Navegadores abiertos a la vez. | 2 |
 
+> [!WARNING]
 > Si defines `NAVEGADOR_REMOTO_WS` en tu `.env` local, el servidor local también usará el navegador remoto y gastará
 > su cupo. Para uso local déjala vacía y ponla solo en el hosting.
 
-## Despliegue (Vercel)
+## Seguridad
+
+- **Protección SSRF:** solo `http` y `https`; se bloquean `localhost`, redes privadas y direcciones de metadatos
+  (`10.x`, `192.168.x`, `169.254.x`…), tanto en la URL inicial como en cada redirección y en las peticiones del navegador.
+- **Límites:** 5 MB por página, 15 s de espera, respuesta recortada a 3 MB, límite de peticiones por IP y tope diario.
+- **Entrada validada** en el servidor con zod; cabeceras `nosniff`, `X-Frame-Options` y `Referrer-Policy`.
+- Haz scraping solo de sitios propios o que lo permitan, y respeta sus términos de uso.
+
+## Despliegue
 
 Importa el repositorio desde el portal de Vercel. Chromium no corre en las funciones de Vercel, así que:
 
@@ -93,23 +111,9 @@ gasto de inmediato, usa `RENDERIZADO_HABILITADO=false`.
 Los contadores de límites viven en memoria: en Vercel cada instancia lleva su propia cuenta, así que son
 aproximados. Refuerza el límite por IP con una regla de Rate Limiting en el Firewall de Vercel.
 
-## Seguridad
-
-- **Protección SSRF:** solo `http` y `https`; se bloquean `localhost`, redes privadas y direcciones de metadatos
-  (`10.x`, `192.168.x`, `169.254.x`…), tanto en la URL inicial como en cada redirección y en las peticiones del navegador.
-- **Límites:** 5 MB por página, 15 s de espera, respuesta recortada a 3 MB, límite de peticiones por IP y tope diario.
-- **Entrada validada** en el servidor con zod; cabeceras `nosniff`, `X-Frame-Options` y `Referrer-Policy`.
-- Haz scraping solo de sitios propios o que lo permitan, y respeta sus términos de uso.
-
-## Limitaciones
-
-- No captura descargas generadas en el navegador (URL `blob:`) ni formularios `POST`.
-- Sin navegador remoto en Vercel no se ve el contenido que la página arma con JavaScript.
-- El historial no guarda el HTML completo para no llenar el almacenamiento del navegador.
-
 ## Estructura
 
-```
+```text
 src/
 ├── app/                          # Next.js (App Router): página, layout, estilos y API
 │   └── api/extraer/route.ts      # POST /api/extraer
@@ -126,8 +130,23 @@ src/
 
 ## Tecnologías
 
-Next.js (App Router) · React · TypeScript estricto · Playwright · Cheerio · Zod · Tabler Icons.
+| Pieza | Tecnología |
+|---|---|
+| Interfaz | Next.js 16 (App Router) · React 19 · TypeScript estricto · Tabler Icons |
+| Extracción | Cheerio · Playwright (Chromium) |
+| Validación | Zod |
+
+## Limitaciones
+
+- No captura descargas generadas en el navegador (URL `blob:`) ni formularios `POST`.
+- Sin navegador remoto en Vercel no se ve el contenido que la página arma con JavaScript.
+- El historial no guarda el HTML completo para no llenar el almacenamiento del navegador.
 
 ## Licencia
 
 [MIT](LICENSE)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="imagenes/pie-oscuro.svg">
+  <img src="imagenes/pie.svg" alt="Hecho por pipodev" width="100%">
+</picture>
